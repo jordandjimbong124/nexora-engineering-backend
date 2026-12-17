@@ -145,7 +145,9 @@ app.post('/api/contact', contactLimiter, async (req, res) => {
     };
 
     // La demande est sauvegardée avant l'envoi du mail : aucune perte si SMTP échoue.
-    await saveLead(lead);
+    if (process.env.VERCEL !== '1') {
+      await saveLead(lead);
+    }
 
     let emailSent = false;
     try {
@@ -176,10 +178,14 @@ app.use(express.static(PUBLIC_DIR, {
   extensions: ['html'],
   maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0
 }));
+app.use('/image', express.static(path.join(__dirname, '..', 'image')));
 
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) {
     return res.status(404).json({ success: false, message: 'Route API introuvable.' });
+  }
+  if (path.extname(req.path)) {
+    return res.status(404).send('Not found')
   }
   res.status(404).sendFile(path.join(PUBLIC_DIR, 'index.html'));
 });
@@ -200,7 +206,10 @@ async function start() {
   });
 }
 
-start().catch(error => {
-  console.error('Impossible de démarrer le serveur :', error);
-  process.exit(1);
-});
+if (process.env.VERCEL !== '1') {
+  start().catch(error => {
+    console.error('impossible de demarrer le serveur :', error);
+    process.exit(1);
+  });
+}
+module.exports = app
